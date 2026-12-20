@@ -12,6 +12,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.units import canonical, validate_amount
+
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
@@ -53,7 +55,7 @@ class ItemFields(Input):
     quantity: Annotated[Decimal, Field(ge=0, max_digits=15, decimal_places=6)] = (
         Decimal(1)
     )
-    unit: Text = "unidad"
+    unit: Text = "unit"
     condition: Condition = "unknown"
     operational_status: Status = "unknown"
     description: str | None = None
@@ -67,12 +69,10 @@ class ItemCreate(ItemFields):
     def check_quantity(self):
         if self.tracking_type == "individual" and self.quantity != 1:
             raise ValueError("Un activo individual requiere cantidad 1")
-        if (
-            self.unit.casefold()
-            in {"unidad", "unidades", "ud", "uds", "pieza", "piezas"}
-            and self.quantity % 1
-        ):
-            raise ValueError("La unidad requiere cantidades enteras")
+        self.unit = canonical(self.unit)
+        if self.unit.casefold() in {"gb", "tb", "mb", "gib", "tib"}:
+            raise ValueError("Guardá la capacidad como atributo técnico")
+        validate_amount(self.quantity, self.unit)
         return self
 
 
@@ -92,7 +92,8 @@ CategoryPatch = partial(CategoryCreate)
 LocationPatch = partial(LocationCreate)
 
 
-class ItemRead(ItemCreate):
+class ItemRead(ItemFields):
+    free_quantity: Decimal
     id: UUID
     available: bool
 

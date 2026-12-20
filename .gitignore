@@ -20,3 +20,8 @@ backup*/
 .cache/
 build/
 dist/
+
+*.exe
+*.spec
+*.pkg
+*.manifest

@@ -12,7 +12,6 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app import schemas as s
@@ -29,8 +28,8 @@ Offset = Annotated[int, Query(ge=0)]
 
 
 @router.get("/health")
-def health():
-    return {"status": "ok"}
+def health(request: Request):
+    return {"status": "ok", **getattr(request.app.state, "identity", {})}
 
 
 @router.get("/items", response_model=list[s.ItemRead])
@@ -38,6 +37,13 @@ def items(
     db: DB,
     limit: Limit = 50,
     offset: Offset = 0,
+    brand: str | None = None,
+    model: str | None = None,
+    tag: str | None = None,
+    software: str | None = None,
+    version: str | None = None,
+    attribute: str | None = None,
+    descendants: bool = False,
     name: str | None = None,
     category_id: UUID | None = None,
     location_id: UUID | None = None,
@@ -50,6 +56,13 @@ def items(
         Item,
         limit,
         offset,
+        brand=brand,
+        model=model,
+        tag=tag,
+        software=software,
+        version=version,
+        attribute=attribute,
+        descendants=descendants,
         name=name,
         category_id=category_id,
         location_id=location_id,
@@ -74,24 +87,9 @@ def create_item(data: s.ItemCreate, db: DB, response: Response):
 
 @router.patch("/items/{id}", response_model=s.ItemRead)
 def patch_item(id: UUID, data: s.ItemPatch, db: DB):
-    from sqlalchemy import text
+    from app.services.operations import patch_item as patch
 
-    db.execute(text("BEGIN IMMEDIATE"))
-    row = get(db, Item, id)
-    changes = data.model_dump(exclude_unset=True)
-    try:
-        s.ItemCreate.model_validate(
-            {
-                field: changes.get(field, getattr(row, field))
-                for field in s.ItemCreate.model_fields
-            }
-        )
-    except ValidationError as exc:
-        raise HTTPException(422, exc.errors()[0]["msg"]) from exc
-    for field, value in changes.items():
-        setattr(row, field, value)
-    db.commit()
-    return row
+    return patch(db, id, data)
 
 
 @router.get("/items/{id}/attachments", response_model=list[s.AttachmentRead])

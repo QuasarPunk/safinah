@@ -17,6 +17,7 @@ def file_path(settings, row):
     if (
         not re.fullmatch(r"[0-9a-f]{32}\.(jpeg|webp|png)", name)
         or name != row.stored_filename
+        or row.mime_type != "image/" + name.split(".")[-1]
     ):
         raise HTTPException(500, "Ruta inválida")
     path = settings.uploads / name
@@ -76,7 +77,8 @@ def upload(db, settings, key, file, description):
         db.add(row)
         db.commit()
     except Exception:
-        path.unlink()
+        db.rollback()
+        path.unlink(missing_ok=True)
         raise
     return row
 
@@ -90,21 +92,70 @@ def remove(db, settings, model, key):
     if not files:
         db.commit()
         return
-    # Keep a temporary copy until both filesystem operations and commit succeed.
-    import shutil
+    # Stage renames on the same volume. Preserve staged files if recovery fails.
 
-    with TemporaryDirectory(dir=settings.uploads) as folder:
+    with TemporaryDirectory(dir=settings.uploads, delete=False) as folder:
         removed = []
         try:
             for photo in files:
                 path = file_path(settings, photo)
                 backup = Path(folder) / path.name
-                shutil.copyfile(path, backup)
-                path.unlink()
+                path.replace(backup)
                 removed.append((backup, path))
             db.commit()
         except Exception:
             db.rollback()
             for backup, path in removed:
-                backup.replace(path)
+                try:
+                    backup.replace(path)
+                except OSError:
+                    continue
             raise
+        else:
+            for backup, _ in removed:
+                backup.unlink(missing_ok=True)
+        finally:
+            try:
+                Path(folder).rmdir()
+            except OSError:
+                pass
+
+
+def inspect_photos(db, settings):
+    from sqlalchemy import select
+
+    issues = []
+    known = set()
+    db.execute(text("BEGIN IMMEDIATE"))
+    try:
+        for row in db.scalars(select(Attachment)):
+            known.add(row.relative_path)
+            try:
+                path = file_path(settings, row)
+            except HTTPException:
+                issues.append(("Referencia inválida", row.id))
+                continue
+            if not path.is_file():
+                issues.append(("Ausente", row.id))
+                continue
+            try:
+                if path.stat().st_size != row.size_bytes:
+                    raise ValueError
+                with Image.open(path, formats=["JPEG", "PNG", "WEBP"]) as image:
+                    if (
+                        image.format.lower() != path.suffix[1:]
+                        or image.width * image.height > settings.max_pixels
+                    ):
+                        raise ValueError
+                    image.verify()
+                with Image.open(path) as image:
+                    image.load()
+            except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+                issues.append(("Corrupta", row.id))
+        if settings.uploads.exists():
+            for path in settings.uploads.iterdir():
+                if path.name not in known:
+                    issues.append(("Sin referencia", repr(path.name)))
+        return issues
+    finally:
+        db.rollback()

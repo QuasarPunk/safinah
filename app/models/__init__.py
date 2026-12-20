@@ -10,8 +10,12 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    case,
+    cast,
+    func,
+    select,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, column_property
 
 
 class Base(DeclarativeBase):
@@ -78,7 +82,13 @@ class Item(Base):
 
     @property
     def available(self):
-        return self.quantity > 0
+        return self.free_quantity > 0
+
+    @property
+    def free_quantity(self):
+        from decimal import Decimal
+
+        return self.quantity - Decimal(self.assigned or 0) / 1000000
 
 
 class Attachment(Base):
@@ -116,3 +126,16 @@ class SoftwareInstallation(Base):
     vendor = Column(String)
     version = Column(String)
     notes = Column(String)
+
+
+# Sum integral millionths to avoid floating-point drift in SQLite aggregation.
+R = ItemRelation
+component_id = case(
+    (R.relation_type == "contains", R.target_item_id), else_=R.source_item_id
+)
+Item.assigned = column_property(
+    select(func.coalesce(func.sum(cast(func.round(R.quantity * 1000000), Integer)), 0))
+    .where(component_id == Item.id, R.relation_type != "connected_to")
+    .correlate_except(R)
+    .scalar_subquery()
+)

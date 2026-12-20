@@ -50,3 +50,12 @@ td{overflow-wrap:anywhere;max-width:280px}
 .attribute{display:grid;gap:8px;grid-template-columns:1fr 1fr auto;align-items:center;margin-bottom:8px}
 .photo{width:100%;height:180px;object-fit:contain;background:var(--bg);margin:10px 0}
 @media(min-width:800px){nav{order:0;width:auto;gap:28px;margin-right:32px}.assistant{margin-top:7vh}}
+
+details{margin:1rem 0}
+summary{cursor:pointer;font-weight:600;padding:.6rem 0}
+dialog{background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:12px;width:min(95vw,650px);padding:24px;overflow-wrap:anywhere}
+dialog::backdrop{background:#0009}
+dialog button,details button{margin:4px}
+#stock,[id=relations] form,[id=software] form{margin-block:1rem}
+dialog.preview{width:min(95vw,1100px)}
+dialog.preview img{height:70vh}

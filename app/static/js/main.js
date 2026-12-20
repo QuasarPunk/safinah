@@ -1,3 +1,5 @@
+import {templateEditor,attributes} from "./attributes.js"
+import {choose,operations} from "./operations.js"
 ﻿import {api,catalog} from "./api.js"
 const $=selector=>document.querySelector(selector)
 const {section,key}=document.body.dataset
@@ -5,7 +7,7 @@ const view=$("#view")
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;").replaceAll(">","&gt;")
 function report(error){
   $("#error").hidden=false
-  $("#error").textContent=error.message
+  $("#error").textContent=error.message; $("#error").scrollIntoView()
 }
 window.addEventListener("unhandledrejection",event=>report(event.reason))
 function theme(mode){
@@ -46,6 +48,7 @@ async function hierarchy(){
   const category=section==="categorias"
   const resource=category?"categories":"locations"
   const title=category?"Categorías":"Ubicaciones"
+  const presets=category?await api("templates"):{}
   const rows=await catalog(resource)
   const names=paths(rows)
   view.innerHTML=`<small>Organización</small><h1>${title}</h1><form class="panel" id="editor"></form><div id="list"></div>`
@@ -63,9 +66,10 @@ async function hierarchy(){
     if(category&&!row.id) form.elements.namedItem("name").oninput=e=>{
       form.elements.slug.value=e.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")
     }
+    const schema=category&&templateEditor(form,row,presets)
     form.onsubmit=async e=>{
       e.preventDefault()
-      await api(resource+(row.id?"/"+row.id:""),row.id?"PATCH":"POST",fields(form))
+      await api(resource+(row.id?"/"+row.id:""),row.id?"PATCH":"POST",category?{...fields(form),attribute_schema:schema()}:fields(form))
       location.reload()
     }
   }
@@ -82,15 +86,21 @@ async function hierarchy(){
 }
 
 async function inventory(){
-  const categories=paths(await catalog("categories"))
+  const catalogRows=await catalog("categories")
+  const categories=paths(catalogRows)
   const locations=paths(await catalog("locations"))
-  if(key) return detail(categories,locations)
+  if(key) return detail(categories,locations,catalogRows)
   view.innerHTML=`<div class="actions"><h1>Inventario</h1><a class="primary" href="/inventario/nuevo">＋ Nuevo ítem</a></div>
   <form class="panel grid">${input("name","Buscar por nombre")}
   ${select("category_id","Categoría",categories,null,"Todas")}
   ${select("location_id","Ubicación",locations,null,"Todas")}
   ${select("operational_status","Estado",statuses,null,"Todos")}
-  ${select("available","Disponibilidad",{true:"Disponible",false:"Agotado"},null,"Todas")}
+  ${select("available","Disponibilidad",{true:"Disponible",false:"Sin unidades libres"},null,"Todas")}
+  <details><summary>Más filtros</summary>
+  ${input("brand","Marca")}${input("model","Modelo")}${input("tag","Etiqueta")}
+  ${input("software","Software")}${input("version","Versión")}${input("attribute","Atributo o valor")}
+  ${select("condition","Condición",conditions,null,"Todas")}
+  ${select("descendants","Subcategorías y sububicaciones",{false:"Solo selección",true:"Incluir descendientes"})}</details>
   <button>Buscar</button></form><div id="results"></div>`
   const form=$("form")
   let offset=0
@@ -99,7 +109,7 @@ async function inventory(){
     const rows=await api("items?limit=21&offset="+offset+"&"+params)
     $("#results").innerHTML=(rows.length?`<div class="table-responsive"><table><thead><tr><th>Ítem</th><th>Cantidad</th><th>Categoría</th><th>Ubicación</th><th>Condición</th><th>Estado</th></tr></thead><tbody>
     ${rows.slice(0,20).map(r=>`<tr><td><a class="link" href="/inventario/${r.id}">${esc(r.name)}</a></td>
-    <td class="mono">${Number(r.quantity)} ${esc(r.unit)} ${r.available?"":"· Agotado"}</td>
+    <td class="mono">${Number(r.quantity)} ${esc(r.unit==="unit"?"unidades":r.unit)} ${r.available?"":"· Agotado"}</td>
     <td>${esc(categories[r.category_id])}</td><td>${esc(locations[r.location_id]||"—")}</td>
     <td>${conditions[r.condition]}</td><td><span class="${r.operational_status}">${statuses[r.operational_status]}</span></td></tr>`).join("")}</tbody></table></div>`:"<p>Sin ítems para mostrar.</p>")+
     `<div class="actions"><button id="prev" ${offset?"":"disabled"}>Anterior</button>Página ${offset/20+1}<button id="next" ${rows.length>20?"":"disabled"}>Siguiente</button></div>`
@@ -110,8 +120,9 @@ async function inventory(){
   await search()
 }
 
-async function detail(categories,locations){
+async function detail(categories,locations,catalogRows){
   const fresh=key==="nuevo"
+  if(!fresh&&!/^[a-f0-9-]{36}$/i.test(key))throw Error("Identificador inválido")
   const path=fresh?"items":"items/"+key
   const item=fresh?{}:await api(path)
   view.innerHTML=`<a href="/inventario" class="link">← Inventario</a>
@@ -122,13 +133,14 @@ async function detail(categories,locations){
   ${select("location_id","Ubicación",locations,item.location_id,"Sin definir")}
   ${select("tracking_type","Seguimiento",tracking,item.tracking_type)}
   ${input("quantity","Cantidad",Number(item.quantity??1),'type="number" min="0" step="0.000001" required')}
-  ${input("unit","Unidad",item.unit??"unidad","required")}
+  ${input("unit","Unidad",item.unit??"unit","required list=units")}
+  <datalist id="units">${Object.entries({unit:"Unidades",g:"Gramos",kg:"Kilogramos",mm:"Milímetros",cm:"Centímetros",m:"Metros",ml:"Mililitros",l:"Litros"}).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</datalist>
   ${select("condition","Condición física",conditions,item.condition)}
   ${select("operational_status","Estado operativo",statuses,item.operational_status)}
   ${input("brand","Marca",item.brand)}${input("model","Modelo",item.model)}${input("serial_number","Serie",item.serial_number)}
   ${input("tags","Etiquetas (separadas por coma)",item.tags?.join(", "))}
   ${area("description","Descripción",item.description)}${area("notes","Notas",item.notes)}</div>
-  <h2>Atributos técnicos</h2><p>Usá texto o valores JSON. Para conservar un número como texto, escribilo entre comillas.</p>
+  <h2>Atributos técnicos</h2><p>Dejá en blanco lo desconocido. Los campos con * son obligatorios.</p>
   <div id="specs"></div><button type="button" id="add">＋ Añadir atributo</button>
   <div class="actions"><button class="primary">Guardar ficha</button></div></form>
   ${fresh?"<p>Guardá la ficha para adjuntar fotos.</p>":`<h2>Fotografías</h2><div id="photos" class="grid"></div>
@@ -136,25 +148,25 @@ async function detail(categories,locations){
   <button id="delete" class="danger">Eliminar ítem</button>`}`
   const form=$("#item")
   form.elements.category_id.required=true
-  function attribute(name="",value){
-    const row=document.createElement("div")
-    row.className="attribute"
-    row.innerHTML=`<input required aria-label="Atributo" placeholder="Atributo" value="${esc(name)}"><textarea rows="1" aria-label="Valor" placeholder="Valor">${esc(JSON.stringify(value))}</textarea><button type="button" aria-label="Eliminar atributo">×</button>`
-    row.querySelector("button").onclick=()=>{if(confirm("¿Quitar este atributo al guardar?"))row.remove()}
-    $("#specs").append(row)
+  const specs=attributes(item,catalogRows,await api("templates"))
+  if(!fresh){
+    for(const name of ["quantity","location_id","unit","tracking_type"]) form.elements[name].disabled=true
+    operations(item,locations,{select,input,area,fields,esc,destroy})
   }
-  Object.entries(item.specifications||{}).forEach(([k,v])=>attribute(k,v))
-  $("#add").onclick=()=>attribute()
   form.onsubmit=async e=>{
     e.preventDefault()
     const data=fields(form)
     data.tags=(data.tags||"").split(",").map(v=>v.trim()).filter(Boolean)
-    data.specifications=Object.create(null)
-    for(const row of document.querySelectorAll(".attribute")){
-      const name=row.querySelector("input").value.trim()
-      const value=row.querySelector("textarea").value
-      if(!name||name in data.specifications) throw Error("Nombre de atributo vacío o repetido")
-      try{data.specifications[name]=JSON.parse(value)}catch{data.specifications[name]=value||null}
+    data.specifications=specs()
+    if(fresh){
+      const choice=await choose(data,locations)
+      if(!choice)return
+      if(choice.merge_id){
+        if(!confirm("¿Sumar "+data.quantity+" a "+choice.expected+" "+data.unit+" del registro elegido? Total "+Number((Number(choice.expected)+Number(data.quantity)).toFixed(6))))return
+        const saved=await api("items/"+choice.merge_id+"/combine?expected="+choice.expected,"POST",data)
+        location.assign("/inventario/"+saved.id)
+        return
+      }
     }
     const saved=await api(path,fresh?"POST":"PATCH",data)
     location.assign("/inventario/"+saved.id)
@@ -168,6 +180,19 @@ async function detail(categories,locations){
       const card=document.createElement("div")
       const url="/api/attachments/"+row.id
       card.innerHTML=`<a href="${url}/content"><img class="photo" src="${url}/content" alt="${esc(row.original_filename)}"></a><button type="button">Eliminar foto</button>`
+      card.querySelector("a").onclick=event=>{
+        event.preventDefault()
+        const preview=document.createElement("dialog")
+        preview.className="preview"
+        preview.append(card.querySelector("img").cloneNode())
+        const close=document.createElement("button")
+        close.textContent="Cerrar"
+        close.onclick=()=>preview.close()
+        preview.append(close)
+        preview.onclose=()=>preview.remove()
+        document.body.append(preview)
+        preview.showModal()
+      }
       card.querySelector("button").onclick=async()=>{
         if(confirm("¿Eliminar definitivamente esta fotografía?")){
           await api("attachments/"+row.id,"DELETE")
@@ -187,3 +212,19 @@ async function detail(categories,locations){
 }
 if(section==="inventario") inventory()
 else if(section) hierarchy()
+
+document.addEventListener("submit",event=>{
+  const form=event.target
+  if(form.dataset.busy){event.preventDefault();event.stopImmediatePropagation();return}
+  const handler=form.onsubmit
+  if(!handler)return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  form.dataset.busy="1"
+  const button=event.submitter
+  if(button)button.disabled=true
+  Promise.resolve().then(()=>handler.call(form,event)).finally(()=>{
+    delete form.dataset.busy
+    if(button)button.disabled=false
+  })
+},true)

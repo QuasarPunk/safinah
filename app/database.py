@@ -12,6 +12,7 @@ def connect(settings):
 
     @event.listens_for(engine, "connect")
     def enable(connection, _):
+        connection.create_function("normalized", 1, normalize, deterministic=True)
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=5000")
 
@@ -21,3 +22,7 @@ def connect(settings):
 def session(request: Request):
     with Session(request.app.state.engine, expire_on_commit=False) as db:
         yield db
+
+
+def normalize(value):
+    return " ".join(str(value if value is not None else "").casefold().split())

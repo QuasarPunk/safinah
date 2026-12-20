@@ -1,8 +1,8 @@
 ﻿# Etapas
 
 1. Fundación — entorno local, migraciones, diseño e interfaz base.
-2. Motor de inventario — ampliar las reglas de unidades y gestionar relaciones e instalaciones.
-3. Asistente conversacional — propuestas validadas y confirmaciones.
+2. Motor de inventario y escritorio Windows — v0.2.0 incorpora operaciones, unidades, asignaciones, software, plantillas y launcher. Pendiente validar en otros equipos Windows.
+3. Asistente conversacional — preparar propuestas estructuradas, vista previa y confirmación sobre los servicios existentes, sin almacenar conversaciones.
 4. Reconocimiento multimodal — extracción revisable desde fotografías.
 5. Conocimiento técnico — atributos estructurados y fuentes verificables.
 6. Validación real — recorridos de taller y evaluación de usabilidad.
