@@ -1,0 +1,38 @@
+﻿<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safinah · Inventario técnico</title>
+<link rel="stylesheet" href="/static/css/bootstrap.min.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<script type="module" src="/static/js/main.js"></script>
+</head>
+<body data-section="{{ section }}" data-key="{{ key }}">
+<header><div class="wrap d-flex align-items-center flex-wrap">
+<a class="brand" href="/"><img src="/static/assets/logo.svg" alt="">Safinah</a>
+<nav aria-label="Principal">{% for path,title in [('','Asistente'),('inventario','Inventario'),('ubicaciones','Ubicaciones'),('categorias','Categorías')] %}
+<a href="/{{path}}" {% if path==section %}aria-current="page"{% endif %}>{{title}}</a>{% endfor %}</nav>
+<button id="theme">Modo claro</button>
+</div></header>
+<main class="wrap">
+<div id="error" role="alert" hidden></div>
+{% if not section %}
+<section class="assistant">
+<div class="emblem"><img src="/static/assets/logo.svg" alt=""></div>
+<small>Asistente · Sin conexión a IA</small>
+<h1>¿Qué querés encontrar?</h1>
+<p>Esta vista es una demostración. No envía ni guarda mensajes o fotos.</p>
+<div class="composer">
+<textarea aria-label="Instrucción de ejemplo" autocomplete="off" rows="3" placeholder="Escribí una instrucción para tu taller…"></textarea>
+<div class="d-flex justify-content-between"><button disabled>＋ Adjuntar foto</button><button class="primary" disabled>Enviar ↑</button></div>
+</div>
+<div class="examples">{% for label,example in [('Buscar','¿Dónde están los sensores de temperatura?'),('Consultar','¿Cuánto filamento PLA queda?'),('Registrar','Añadir dos microservos al cajón 3.')] %}
+<button type="button"><small>{{label}}</small><span>{{example}}</span></button>{% endfor %}</div>
+<a class="link" href="/inventario">Abrir el inventario →</a>
+</section>
+{% else %}
+<section id="view"></section>
+{% endif %}
+</main>
+</body></html>
