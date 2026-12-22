@@ -155,7 +155,7 @@ def smoke(folder):
                     page.locator("#specs input[placeholder=Valor]").first.fill("Prueba")
                     page.click("#item .primary")
                     page.set_input_files(
-                        "#upload input", ROOT / "Archivos/Logo_jpeg.jpeg"
+                        "#upload input", ROOT / "Archivos/Logo_Safinah.jpeg"
                     )
                     page.click("#upload button")
                 else:

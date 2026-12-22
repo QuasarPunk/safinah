@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/static/assets/logo.jpeg"><title>Safinah · Inventario técnico</title>
+<link rel="stylesheet" href="/static/css/bootstrap.min.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<script type="module" src="/static/js/main.js"></script>
+</head>
+
+<body data-section="{{section}}">
+<header><div class="wrap d-flex align-items-center"><span class="brand"><img src="/static/assets/logo.jpeg" alt="">Safinah</span><button id="theme">Modo claro</button></div></header>
+<main class="wrap"><div id="error" role="alert" hidden></div>
+<section id="view" class="entry panel">
+<div class="emblem"><img src="/static/assets/logo.jpeg" alt=""></div>
+<small>Inventario y registro</small>
+{% if section=="ingreso" %}
+<h1>Iniciar sesión</h1>
+<form id="signin" method="post">
+<label>Usuario<input required name="username" autocomplete="username" maxlength="32"></label>
+<label>Contraseña<input required type="password" name="password" autocomplete="current-password"></label>
+<button class="primary">Ingresar</button></form>
+{% else %}
+<h1>Elegí un espacio</h1>
+<div id="spaces"></div><button id="logout">Cerrar sesión</button>
+{% endif %}</section></main></body></html>

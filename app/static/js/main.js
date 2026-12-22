@@ -1,6 +1,6 @@
 import {templateEditor,attributes} from "./attributes.js"
 import {choose,operations} from "./operations.js"
-﻿import {api,catalog} from "./api.js"
+import {api,catalog} from "./api.js"
 const $=selector=>document.querySelector(selector)
 const {section,key}=document.body.dataset
 const view=$("#view")
@@ -145,7 +145,7 @@ async function detail(categories,locations,catalogRows){
   <div class="actions"><button class="primary">Guardar ficha</button></div></form>
   ${fresh?"<p>Guardá la ficha para adjuntar fotos.</p>":`<h2>Fotografías</h2><div id="photos" class="grid"></div>
   <form id="upload" class="panel"><label>JPEG, PNG o WebP<input type="file" name="file" required accept="image/jpeg,image/png,image/webp"></label> <button>Adjuntar foto</button></form>
-  <button id="delete" class="danger">Eliminar ítem</button>`}`
+  <button id="delete" disabled>Eliminación pendiente del Sprint 04</button>`}`
   const form=$("#item")
   form.elements.category_id.required=true
   const specs=attributes(item,catalogRows,await api("templates"))
@@ -172,7 +172,7 @@ async function detail(categories,locations,catalogRows){
     location.assign("/inventario/"+saved.id)
   }
   if(fresh)return
-  $("#delete").onclick=()=>destroy(path,"/inventario")
+
   const photos=async()=>{
     const rows=await api(path+"/attachments")
     $("#photos").replaceChildren()
@@ -211,7 +211,8 @@ async function detail(categories,locations,catalogRows){
   await photos()
 }
 if(section==="inventario") inventory()
-else if(section) hierarchy()
+else if(["categorias","ubicaciones"].includes(section)) hierarchy()
+else if(section) import("./access.js").then(m=>m.render(section,view,esc))
 
 document.addEventListener("submit",event=>{
   const form=event.target

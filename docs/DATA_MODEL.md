@@ -1,15 +1,13 @@
-﻿# Modelo de datos
+# Modelo PostgreSQL
 
-Las seis entidades usan UUID. Cada conexión activa claves foráneas. Category incluye slug único y esquema JSON opcional. Location y Category admiten un padre de su misma tabla. El servicio recorre ancestros para rechazar ciclos. Las referencias a padres, categorías y ubicaciones bloquean borrados en uso.
+El esquema privado safinah usa UUID. accounts.id coincide con el UUID de Auth. Se conservan username, alias técnico, estado y obligación de cambio inicial. workspaces y memberships asignan un único rol admin o member por cuenta y espacio, con revocación lógica. sessions guarda digest, cuenta, espacio elegido y caducidad. attempts limita intentos. operations rechaza identificadores repetidos por actor y espacio.
 
-Item requiere nombre y categoría. La ubicación puede quedar nula. Marca, modelo, serie, descripción y notas son opcionales. Las especificaciones son un objeto JSON y las etiquetas una lista. Condición física y estado operativo tienen dominios independientes. La disponibilidad requiere cantidad libre positiva. Numeric(15,6) admite hasta seis decimales en la API y SQLite puede representar fracciones en coma flotante. Un individual vale uno. Stock y consumibles admiten cero. Unidad, unidades, ud, uds, pieza y piezas exigen enteros.
+Cada categoría, ubicación, ítem, instalación, relación y adjunto pertenece a un espacio. Las FK compuestas incluyen workspace_id y se restringen los borrados. Los nombres de hermanos son únicos sin distinguir mayúsculas, también en la raíz. El slug de categoría es único por espacio. El servicio rechaza ciclos. Los índices cubren jerarquías, referencias, stock y fecha. JSONB guarda plantillas, atributos y etiquetas. Las búsquedas normalizan espacios y minúsculas con ICU.
 
-Las coincidencias consideran también unidad, seguimiento, estado operativo, campos descriptivos, especificaciones, categoría y ubicación. Nunca se fusionan automáticamente.
+NUMERIC(15,6) admite nueve enteros y seis decimales. Decimal evita redondear conversiones no representables. Individuales valen uno. Las asignaciones se calculan desde relaciones no descriptivas en millonésimas. El saldo libre es la cantidad física menos las reservas. El motor impide saldos negativos y verifica unidades discretas.
 
-Attachment conserva referencia, nombre original, MIME, tamaño y descripción. SoftwareInstallation asocia nombre, proveedor, versión y notas al equipo. Nunca introducir licencias ni credenciales. ItemRelation enlaza dos ítems distintos con tipo, cantidad positiva opcional y notas. Se impiden triples repetidos, conexiones simétricas repetidas y pares contains/component_of inversos redundantes. El borrado de un ítem elimina por cascada dependencias en ambas direcciones y conserva los demás ítems.
+Los triggers escriben inventory_movements por fila afectada con UUID del recurso, etiqueta breve, actor, username, instante UTC, operación, campos técnicos seleccionados y correlación. Una división o fusión agrupa varias filas bajo el mismo identificador. No sumar ambas como consumo. La etiqueta persiste sin FK al recurso. No se copian fichas ni notas. Una corrección produce un nuevo evento. El registro muestra hora argentina.
 
-## Semántica de 0.2.0
+## Sprint 04
 
-Se conserva la revisión guard_relations. No hay nuevas columnas ni tablas. assigned es una proyección SQL calculada de las asignaciones, sin persistencia adicional. Las composiciones con cantidad reservan saldo del componente. Las conexiones y los vínculos sin cantidad solo describen. Los servicios impiden composición cíclica, redundancia inversa y sobreasignación.
-
-Category.attribute_schema usa un objeto por clave de atributo. Cada definición incluye label, type, unit, description, values y required. Los valores se almacenan en Item.specifications. La configuración de plantillas no actualiza datos existentes. [Reglas y ejemplos](INVENTORY_ENGINE.md).
+Préstamos por espacio, recurso, cantidad, cuenta responsable, registrador y fechas de salida, vencimiento opcional y devolución. Evitar doble descuento con asignaciones. Observaciones separadas y editables sin domicilios. Eliminar exigirá resolver asignaciones y préstamos, excluir de activos, registrar actor y fecha y crear notificaciones internas privadas persistentes para administradores. Solo estos podrán restaurar antes de 30 días. Purga idempotente administrada independiente de Render con reintentos de Storage y evidencia mínima duradera.

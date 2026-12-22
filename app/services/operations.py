@@ -30,12 +30,10 @@ def update(db, row, data):
     db.add(row)
     db.flush()
     db.refresh(row)
-    db.commit()
     return row
 
 
 def patch_item(db, key, data):
-    db.execute(text("BEGIN IMMEDIATE"))
     row = get(db, Item, key)
     changes = data.model_dump(exclude_unset=True)
     checked = validated(
@@ -64,7 +62,6 @@ def patch_item(db, key, data):
 
 
 def checked_item(db, key, data):
-    db.execute(text("BEGIN IMMEDIATE"))
     row = get(db, Item, key)
     require(
         data.expected is None or data.expected == row.quantity,
@@ -147,10 +144,14 @@ def move(db, key, data):
         target = Item(**proposal.model_dump())
         db.add(target)
         row.quantity -= amount
+    if target is not row:
+        db.execute(
+            text("select set_config('app.kind',:kind,true)"),
+            {"kind": "merge" if data.merge_id else "split"},
+        )
     db.flush()
     db.refresh(row)
     db.refresh(target)
-    db.commit()
     from app.schemas import ItemRead
 
     return {
@@ -160,7 +161,6 @@ def move(db, key, data):
 
 
 def software(db, key, data, editing=False):
-    db.execute(text("BEGIN IMMEDIATE"))
     row = get(db, Software, key) if editing else Software(item_id=key)
     require(
         get(db, Item, row.item_id).tracking_type == "individual",
@@ -196,7 +196,6 @@ def direction(edge):
 
 
 def relation(db, data, key=None):
-    db.execute(text("BEGIN IMMEDIATE"))
     row = get(db, Relation, key) if key else Relation()
     fields = validated(
         RelationCreate,
@@ -238,13 +237,11 @@ def relation(db, data, key=None):
 
 
 def delete_link(db, model, key):
-    db.execute(text("BEGIN IMMEDIATE"))
     db.delete(get(db, model, key))
-    db.commit()
+    db.flush()
 
 
 def combine(db, key, data, expected=None):
-    db.execute(text("BEGIN IMMEDIATE"))
     row = get(db, Item, key)
     require(
         expected is None or row.quantity == expected,

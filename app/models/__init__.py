@@ -1,20 +1,24 @@
 from uuid import uuid4
 
 from sqlalchemy import (
-    JSON,
+    Boolean,
     CheckConstraint,
     Column,
+    DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     Numeric,
     String,
     UniqueConstraint,
     Uuid,
     case,
-    cast,
     func,
     select,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB as JSON
 from sqlalchemy.orm import DeclarativeBase, column_property
 
 
@@ -22,27 +26,92 @@ class Base(DeclarativeBase):
     id = Column(Uuid, primary_key=True, default=uuid4)
 
 
-def reference(table, optional=False):
-    return Column(
-        Uuid,
-        ForeignKey(
-            table + ".id", ondelete="CASCADE" if table == "items" else "RESTRICT"
-        ),
-        nullable=optional,
+class Account(Base):
+    __tablename__ = "accounts"
+    username = Column(String, unique=True, nullable=False)
+    must_change = Column(Boolean, nullable=False, default=False)
+    alias = Column(String, unique=True, nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+    name = Column(String, unique=True, nullable=False)
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    workspace_id = Column(Uuid, ForeignKey("workspaces.id"), nullable=False)
+    account_id = Column(Uuid, ForeignKey("accounts.id"), nullable=False)
+    role = Column(String, nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "account_id"),
+        CheckConstraint("role in ('admin','member')"),
     )
 
 
-class Category(Base):
+class Login(Base):
+    __tablename__ = "sessions"
+    digest = Column(String, unique=True, nullable=False)
+    account_id = Column(Uuid, ForeignKey("accounts.id"), nullable=False)
+    workspace_id = Column(Uuid, ForeignKey("workspaces.id"))
+    expires = Column(DateTime(timezone=True), nullable=False)
+
+
+class Attempt(Base):
+    __tablename__ = "attempts"
+    bucket = Column(String, unique=True, nullable=False)
+    count = Column(Integer, nullable=False)
+    expires = Column(DateTime(timezone=True), nullable=False)
+
+
+class Scoped:
+    workspace_id = Column(
+        Uuid,
+        ForeignKey("workspaces.id"),
+        nullable=False,
+        server_default=text("current_space()"),
+    )
+
+
+class Operation(Scoped, Base):
+    __tablename__ = "operations"
+    actor = Column(Uuid, ForeignKey("accounts.id"), nullable=False)
+    token = Column(Uuid, nullable=False)
+    __table_args__ = (UniqueConstraint("workspace_id", "actor", "token"),)
+
+
+class Movement(Scoped, Base):
+    __tablename__ = "inventory_movements"
+    actor = Column(Uuid, ForeignKey("accounts.id"), nullable=False)
+    username = Column(String, nullable=False)
+    occurred = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    operation = Column(String, nullable=False)
+    correlation = Column(Uuid, nullable=False)
+    resource = Column(Uuid, nullable=False)
+    label = Column(String, nullable=False)
+    changes = Column(JSON, nullable=False)
+    __table_args__ = (Index("movement_time", "workspace_id", "occurred"),)
+
+
+def reference(table, optional=False):
+    return Column(Uuid, nullable=optional, info={"target": table})
+
+
+class Category(Scoped, Base):
     __tablename__ = "categories"
     name = Column(String, nullable=False)
-    slug = Column(String, nullable=False, unique=True)
+    slug = Column(String, nullable=False)
     description = Column(String)
     parent_id = reference("categories", True)
     attribute_schema = Column(JSON(none_as_null=True))
     __table_args__ = (CheckConstraint("parent_id <> id"),)
 
 
-class Location(Base):
+class Location(Scoped, Base):
     __tablename__ = "locations"
     name = Column(String, nullable=False)
     description = Column(String)
@@ -50,7 +119,7 @@ class Location(Base):
     __table_args__ = (CheckConstraint("parent_id <> id"),)
 
 
-class Item(Base):
+class Item(Scoped, Base):
     __tablename__ = "items"
     name = Column(String, nullable=False, index=True)
     category_id = reference("categories")
@@ -91,7 +160,7 @@ class Item(Base):
         return self.quantity - Decimal(self.assigned or 0) / 1000000
 
 
-class Attachment(Base):
+class Attachment(Scoped, Base):
     __tablename__ = "attachments"
     item_id = reference("items")
     original_filename = Column(String, nullable=False)
@@ -102,7 +171,7 @@ class Attachment(Base):
     description = Column(String)
 
 
-class ItemRelation(Base):
+class ItemRelation(Scoped, Base):
     __tablename__ = "item_relations"
     source_item_id = reference("items")
     target_item_id = reference("items")
@@ -119,7 +188,7 @@ class ItemRelation(Base):
     )
 
 
-class SoftwareInstallation(Base):
+class SoftwareInstallation(Scoped, Base):
     __tablename__ = "software_installations"
     item_id = reference("items")
     name = Column(String, nullable=False)
@@ -128,14 +197,47 @@ class SoftwareInstallation(Base):
     notes = Column(String)
 
 
-# Sum integral millionths to avoid floating-point drift in SQLite aggregation.
+# Sum integral millionths to avoid floating-point drift in aggregation.
 R = ItemRelation
 component_id = case(
     (R.relation_type == "contains", R.target_item_id), else_=R.source_item_id
 )
 Item.assigned = column_property(
-    select(func.coalesce(func.sum(cast(func.round(R.quantity * 1000000), Integer)), 0))
+    select(func.coalesce(func.sum(R.quantity * 1000000), 0))
     .where(component_id == Item.id, R.relation_type != "connected_to")
     .correlate_except(R)
     .scalar_subquery()
 )
+
+for model in (Category, Location, Item, SoftwareInstallation, ItemRelation, Attachment):
+    table = model.__table__
+    table.append_constraint(UniqueConstraint("workspace_id", "id"))
+    for col in table.c:
+        if target := col.info.get("target"):
+            table.append_constraint(
+                ForeignKeyConstraint(
+                    ["workspace_id", col.name],
+                    [target + ".workspace_id", target + ".id"],
+                    ondelete="RESTRICT",
+                )
+            )
+            Index(f"{table.name}_{col.name}_idx", table.c.workspace_id, col)
+for model in (Category, Location):
+    Index(
+        model.__tablename__ + "_siblings",
+        model.workspace_id,
+        model.parent_id,
+        func.lower(model.name),
+        unique=True,
+        postgresql_nulls_not_distinct=True,
+    )
+Index("category_slug", Category.workspace_id, Category.slug, unique=True)
+Index(
+    "connected_pair",
+    R.workspace_id,
+    func.least(R.source_item_id, R.target_item_id),
+    func.greatest(R.source_item_id, R.target_item_id),
+    unique=True,
+    postgresql_where=R.relation_type == "connected_to",
+)
+Index("item_stock", Item.workspace_id, Item.quantity)

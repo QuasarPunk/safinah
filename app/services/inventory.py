@@ -1,11 +1,9 @@
 from fastapi import HTTPException
-from sqlalchemy import text
 
 from app.repositories.inventory import get
 
 
 def save(db, model, data, key=None):
-    db.execute(text("BEGIN IMMEDIATE"))
     from app.models import Category, Item
     from app.services.templates import check_specs, definitions
 
@@ -28,5 +26,4 @@ def save(db, model, data, key=None):
     db.add(row)
     db.flush()
     db.refresh(row)
-    db.commit()
     return row

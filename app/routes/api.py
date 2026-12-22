@@ -11,25 +11,24 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app import schemas as s
 from app.database import session
 from app.models import Attachment, Category, Item, Location
 from app.repositories.inventory import get, listing, photos
-from app.services.images import file_path, remove, upload
+from app.services.images import download, remove, upload
 from app.services.inventory import save
 
 router = APIRouter(prefix="/api")
-DB = Annotated[Session, Depends(session)]
+DB = Annotated[Session, Depends(session, scope="function")]
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0)]
 
 
 @router.get("/health")
-def health(request: Request):
-    return {"status": "ok", **getattr(request.app.state, "identity", {})}
+def health():
+    return {"status": "ok"}
 
 
 @router.get("/items", response_model=list[s.ItemRead])
@@ -108,18 +107,13 @@ def add_photo(
     file: UploadFile,
     description: str | None = Form(None),
 ):
-    return upload(db, request.app.state.settings, id, file, description)
+    return upload(db, request.app.state, id, file, description)
 
 
 @router.get("/attachments/{id}/content")
 def content(request: Request, id: UUID, db: DB):
     row = get(db, Attachment, id)
-    path = file_path(request.app.state.settings, row)
-    if not path.is_file():
-        raise HTTPException(404, "Archivo ausente")
-    return FileResponse(
-        path, media_type=row.mime_type, headers={"Cache-Control": "no-store"}
-    )
+    return Response(download(request.app.state, row), media_type="image/webp")
 
 
 @router.get("/categories", response_model=list[s.CategoryRead])
@@ -139,7 +133,7 @@ def patch_category(id: UUID, data: s.CategoryPatch, db: DB):
 
 @router.delete("/categories/{id}", status_code=204)
 def delete_category(id: UUID, db: DB, request: Request):
-    remove(db, request.app.state.settings, Category, id)
+    remove(db, request.app.state, Category, id)
     return Response(status_code=204)
 
 
@@ -160,17 +154,16 @@ def patch_location(id: UUID, data: s.LocationPatch, db: DB):
 
 @router.delete("/locations/{id}", status_code=204)
 def delete_location(id: UUID, db: DB, request: Request):
-    remove(db, request.app.state.settings, Location, id)
+    remove(db, request.app.state, Location, id)
     return Response(status_code=204)
 
 
 @router.delete("/items/{id}", status_code=204)
 def delete_item(id: UUID, db: DB, request: Request):
-    remove(db, request.app.state.settings, Item, id)
-    return Response(status_code=204)
+    raise HTTPException(405, "Eliminación deshabilitada hasta Sprint 04")
 
 
 @router.delete("/attachments/{id}", status_code=204)
 def delete_attachment(id: UUID, db: DB, request: Request):
-    remove(db, request.app.state.settings, Attachment, id)
+    remove(db, request.app.state, Attachment, id)
     return Response(status_code=204)

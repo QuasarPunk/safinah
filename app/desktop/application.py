@@ -162,7 +162,7 @@ def main():
             webview.start(
                 gui="edgechromium",
                 private_mode=True,
-                icon=str(ROOT / "app/static/assets/safinah.ico"),
+                icon=None,
             )
         finally:
             if not server.stop():

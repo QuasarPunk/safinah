@@ -1,15 +1,13 @@
-﻿# Arquitectura
+# Arquitectura de Safinah 0.3
 
-Un proceso Uvicorn sirve FastAPI. app/main.py construye la aplicación y entrega la plantilla Jinja2. app/static contiene la interfaz y los módulos JS que llaman a la misma API. El navegador conserva solo la preferencia de tema.
+El navegador carga Jinja, Bootstrap, fuentes y módulos JS locales desde FastAPI. Un solo origen sirve páginas y API. El servidor de Render es efímero. PostgreSQL guarda estado, sesiones y movimientos. Storage conserva fotos técnicas privadas. Auth valida credenciales. La única preferencia persistente del navegador es el tema, además de la cookie HttpOnly.
 
-app/config.py lee ajustes. app/database.py configura SQLite y crea una sesión SQLAlchemy por solicitud. app/models define tablas, app/schemas valida entradas y respuestas, app/routes traduce HTTP, app/repositories concentra consultas y app/services coordina escrituras y fotos. Las escrituras de inventario adquieren BEGIN IMMEDIATE para serializar comprobaciones y cambios. Alembic administra el esquema fuera del arranque. scripts separa catálogo y demostración.
+El backend es el límite de confianza. app/routes traduce HTTP, app/database.py identifica al actor y establece contexto transaccional, app/services valida reglas y app/repositories consulta bajo RLS. Las tareas administrativas usan un proceso separado. El proveedor usa HTTPX sin sesiones globales ni credenciales en el cliente. Psycopg 3 aporta conexión síncrona SQLAlchemy y tipos nativos. Ruff es solo de desarrollo.
 
-app/ai define AIProvider y Proposal para doce tipos de operación. Los futuros proveedores solamente propondrán datos. El servidor deberá resolver coincidencias, validar y confirmar antes de ejecutar. No hay proveedor ni ejecutor de propuestas activo.
+Los cambios en PostgreSQL y su auditoría se confirman juntos. Auth y Storage son sistemas externos con compensación y conciliación separadas. Ver [seguridad](AUTH_AND_SECURITY.md), [modelo](DATA_MODEL.md) y [operación](CLOUD_DEPLOYMENT.md).
 
-SQLite simplifica la instalación monousuario y serializa escrituras. Guardar fotografías en disco evita agrandar la base y exige coordinar ambos recursos durante la eliminación.
+La línea SQLite y el ejecutable corresponden a v0.2.0. El esquema cloud independiente evita ejecutar triggers SQLite en PostgreSQL. Gemini queda para Sprint 06. Solo podrá proponer cambios estructurados con confirmación, sin permisos, identidad ni SQL elegidos por el modelo.
 
-## Versión 0.2.0
+## Identidad
 
-app/routes/advanced.py delega en app/services/operations.py. Los comandos de stock, software, relaciones y coincidencias revalidan sus condiciones durante la escritura serializada. app/services/templates.py valida atributos y app/units.py define las dimensiones. El repositorio filtra y pagina en SQLite mediante CTE recursivas, JSON y comparaciones normalizadas. Las reservas se proyectan desde las relaciones vigentes. La futura IA deberá pasar por los mismos servicios después de confirmar la propuesta.
-
-La entrada app.desktop ejecuta la misma aplicación en Uvicorn en un hilo. El proceso gráfico mantiene un mutex por carpeta de datos y usa WebView2 en el hilo principal. El ejecutable de PyInstaller solo arranca el entorno del proyecto. Las rutas relativas de configuración, recursos y almacenamiento se resuelven desde la raíz. Consultá [escritorio](DESKTOP.md) y [motor](INVENTORY_ENGINE.md).
+La referencia vigente es Archivos/Safinah_Identidad_estetica.jpeg. Se usa una copia literal de Archivos/Logo_Safinah.jpeg en app/static/assets/logo.jpeg para cabecera, acceso, asistente y favicon. El libro y los circuitos conservan el color original y la proporción cuadrada. Obsidiana y azul nocturno estructuran el tema oscuro. El claro usa alabastro y tinta. Se conservan Cormorant, Inter y JetBrains locales.

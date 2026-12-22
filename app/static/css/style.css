@@ -1,7 +1,7 @@
-﻿@font-face{font-family:Inter;src:url(../assets/inter.woff2)}
+@font-face{font-family:Inter;src:url(../assets/inter.woff2)}
 @font-face{font-family:Cormorant;src:url(../assets/cormorant-garamond.woff2)}
 @font-face{font-family:JetBrains;src:url(../assets/jetbrains-mono.woff2)}
-:root{--ink:#161A1D;--paper:#F2ECE1;--blue:#1F3A52;--gold:#C6923A;--slate:#242B31;--sand:#E4DCCD;--green:#3F6F58;--red:#A64B3C;--copper:#9E7440;--bg:var(--ink);--fg:var(--paper);--panel:var(--slate);--line:#465059;--accent:var(--gold);--muted:#bec4c7}
+:root{--ink:#0A131C;--paper:#FAF1EA;--blue:#1F3A52;--gold:#D4AF37;--slate:#152836;--sand:#E4DCCD;--green:#3F6F58;--red:#A64B3C;--copper:#9E7440;--bg:var(--ink);--fg:var(--paper);--panel:var(--slate);--line:#465059;--accent:var(--gold);--muted:#bec4c7}
 [data-bs-theme=light]{--bg:var(--paper);--fg:var(--ink);--panel:#fffaf1;--line:#bcb4a5;--accent:var(--blue);--muted:#505960}
 body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,sans-serif}
 .wrap{width:min(1140px,92%);margin:auto}
@@ -11,7 +11,6 @@ a{color:inherit;text-decoration:none}
 .brand,h1,h2{font:600 2rem/1.12 Cormorant,Georgia,serif}
 .brand{display:flex;gap:10px;align-items:center;margin-right:auto}
 .brand img,.emblem img{width:44px}
-[data-bs-theme=dark] .brand img,[data-bs-theme=dark] .emblem img{filter:invert(95%) sepia(16%)}
 nav{order:3;width:100%;display:flex;justify-content:space-between;gap:4px;font-size:clamp(11px,3.3vw,15px)}
 nav a{padding:10px 0;border-bottom:2px solid transparent}
 nav [aria-current],a:hover,.link{color:var(--accent);border-color:var(--gold)}
@@ -59,3 +58,14 @@ dialog button,details button{margin:4px}
 #stock,[id=relations] form,[id=software] form{margin-block:1rem}
 dialog.preview{width:min(95vw,1100px)}
 dialog.preview img{height:70vh}
+nav{flex-wrap:wrap;gap:.25rem 1rem}
+header .mono{overflow-wrap:anywhere;max-width:100%}
+.brand img,.emblem img{border-radius:12%;height:auto}
+.entry{max-width:430px;margin:4vh auto;padding:clamp(18px,5vw,36px)}
+.entry form,.entry label,#spaces{display:grid;gap:10px;margin:12px 0}
+.entry h1{font-size:2.5rem}
+.entry small,.entry h1{text-align:center}
+.event{border-left:3px solid var(--accent);margin:12px 0;overflow-wrap:anywhere}
+.event time{color:var(--muted)}
+.event strong{display:block;font-size:1.1rem}
+@media(max-width:960px){nav{order:3;width:100%;justify-content:flex-start}}

@@ -1,15 +1,9 @@
-﻿# Privacidad local
+# Privacidad
 
-El código y los recursos de marca son públicos. data/safinah.db, data/uploads/, .env y respaldos son privados. Si cambiás las rutas, mantenelas fuera de Git y del directorio estático. Restringí el acceso con permisos del sistema. Cualquier proceso local con acceso a la API puede modificar datos.
+Solo adultos autorizados y datos sintéticos en esta etapa. Usar identificadores seudónimos. No incluir datos personales, credenciales, licencias, direcciones ni nombres de responsables en fichas, observaciones o imágenes. Los identificadores y movimientos atribuibles siguen siendo información privada.
 
-No hay historial funcional ni papelera. El asistente no transmite ni persiste instrucciones. Las pantallas usan recursos locales. La documentación Swagger de FastAPI puede solicitar recursos externos al abrir /docs.
+No hay chat persistente, audio, telemetría de aplicación ni IA activa. Las claves y tokens permanecen en el servidor salvo la cookie opaca. El navegador no recibe el alias. Las consultas pueden contener términos de inventario en la URL. Desactivar access logs, evitar trazas de SQL y revisar los registros, retención y backups de los proveedores antes del piloto. No se garantiza borrado forense. Los contadores vencen tras diez minutos y las sesiones al vencer su plazo. Se limpian en accesos posteriores. La evidencia de movimientos y referencias de idempotencia permanece hasta acordar una política de retención.
 
-Pillow verifica y recodifica JPEG, PNG y WebP sin conservar EXIF. Se conserva el nombre original de la foto en SQLite. Los nombres de disco son aleatorios. El límite inicial de entrada es 10 MiB, 20 millones de píxeles y 8192 por lado. El control de bytes ocurre después del procesamiento multipart.
+Las fotos se validan por formato real JPEG, PNG o WebP, dimensiones, decodificación y peso. Por defecto una por ficha, 5 MiB, 16 MP y 8192 px por lado. Se corrige orientación y se recodifica sin EXIF a WebP hasta 2400 px, calidad 90 a 68 y objetivo flexible de 450 KB. Verificar legibilidad de etiquetas. No se conserva el nombre original. Los temporales del multipart pueden pasar a disco hasta cerrar la petición. El bucket es privado y el acceso pasa por el servidor. Una copia ya descargada puede permanecer en el dispositivo.
 
-Al borrar se trasladan temporalmente los archivos dentro del mismo volumen para restaurar archivos si falla la operación antes del commit. Un corte abrupto o un segundo fallo durante la recuperación puede dejar archivos residuales o referencias rotas. SQLite y el sistema de archivos no comparten una transacción atómica. La eliminación no garantiza borrado forense ni afecta copias externas.
-
-Un futuro proveedor externo podría recibir imágenes, texto y datos técnicos. Antes de conectarlo habrá que definir consentimiento, minimización, retención y manejo de secretos.
-
-La aplicación valida cliente local, Host y Origin, rechaza solicitudes de sitios cruzados y no habilita CORS. Para modificaciones sin Origin usá application/json o la cabecera X-Safinah con valor 1. No habilites proxies ni acceso LAN. No hay autenticación multiusuario. En escritorio se excluyen Swagger y ReDoc y se usa navegación restringida con perfil privado. El navegador o el sistema operativo pueden dejar archivos temporales, especialmente tras interrupciones.
-
-No ingreses licencias ni credenciales en las notas de instalaciones. El diagnóstico de fotos escribe incidencias en la terminal local sin mantener registros. No hay limpieza automática. Los archivos de recuperación residuales y las entradas huérfanas requieren revisión y autorización explícita antes de eliminarlos.
+Mantener fuera de Git los datos locales, archivos privados, claves, copias y certificados. Antes de usar información institucional hacen falta autorización, restauración verificada, revisión de seguridad y controles del Sprint 04.

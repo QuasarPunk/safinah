@@ -1,6 +1,6 @@
-# Motor de inventario 0.2.0
+# Motor de inventario 0.3.0
 
-Todas las rutas se indican bajo /api. Consultá /docs en modo servidor para cuerpos y respuestas. Los importes decimales se pueden enviar como cadenas.
+Todas las rutas se indican bajo /api. Requieren sesión, membresía activa y para mutaciones Origin, X-Safinah e Idempotency-Key según AUTH_AND_SECURITY.md. OpenAPI se inspecciona en pruebas. Los importes decimales se pueden enviar como cadenas.
 
 ## Existencias y ubicaciones
 
@@ -19,7 +19,7 @@ En la ficha guardada, elegí Añadir, Retirar, Ajustar total, Trasladar todo o T
 | mm, cm, m | Longitud | 10 mm por cm y 1000 mm por m |
 | ml, l | Volumen | 1000 ml por l |
 
-Hasta nueve enteros y seis decimales. Se rechazan conversiones que excedan la precisión. Las unidades nuevas se consideran discretas sin conversión. Un rollo no implica una masa conocida. Registrá GB y TB como atributos. Los servicios toman BEGIN IMMEDIATE antes de leer y modificar saldos. Usan Decimal y suman las asignaciones en millonésimas enteras. La base conserva Numeric(15,6). Las consultas de escritura independientes pueden recibir un error de bloqueo bajo contención prolongada.
+Hasta nueve enteros y seis decimales. Se rechazan conversiones que excedan la precisión. Las unidades nuevas se consideran discretas sin conversión. Un rollo no implica una masa conocida. Registrá GB y TB como atributos. El backend bloquea la fila del espacio con FOR UPDATE antes de resolver saldos y relaciones. Cada escritura genera movimientos en la misma transacción. Usan Decimal y suman las asignaciones en millonésimas exactas. La base conserva Numeric(15,6). Las consultas de escritura independientes pueden recibir un error de bloqueo bajo contención prolongada.
 
 ## Software, componentes y conexiones
 
@@ -41,6 +41,6 @@ GET /items mantiene limit y offset. Agrega brand, model, tag, attribute, softwar
 /api/items?software=Adobe%20Premiere%20Pro&version=2024
 ```
 
-## Fotografías
+## Fotografías y bajas
 
-Con el entorno activo ejecutá `python -m scripts.check_photos`. Informa referencias inválidas, ausencias, archivos corruptos y entradas sin referencia en el directorio de subidas. No modifica ni elimina archivos. Una carpeta residual requiere inspección manual. El chequeo reserva el bloqueo de escritura para evitar incoherencias durante la lectura. Programalo fuera de períodos de carga. Revisá las incidencias antes de autorizar cualquier limpieza manual.
+La API entrega WebP por un endpoint autenticado. Verificá referencias con el comando de CLOUD_DEPLOYMENT.md. Se permite quitar fotos, instalaciones, relaciones y nodos sin dependencias. DELETE de ítems está bloqueado hasta el Sprint 04, incluso para administradores. Una cantidad cero conserva la ficha y se marca como agotamiento. El cálculo de saldo incorporará préstamos activos sin descontar dos veces unidades asignadas.

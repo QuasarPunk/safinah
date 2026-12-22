@@ -45,9 +45,13 @@ def listing(
         elif key in ("name", "brand", "model"):
             clause = contains(getattr(Item, key), value)
         elif key in ("tag", "attribute"):
-            parts = func.json_each(
-                Item.tags if key == "tag" else Item.specifications
-            ).table_valued("key", "value")
+            parts = (
+                func.jsonb_array_elements_text(Item.tags).table_valued("value")
+                if key == "tag"
+                else func.jsonb_each_text(Item.specifications).table_valued(
+                    "key", "value"
+                )
+            )
             clause = exists(
                 select(1)
                 .select_from(parts)

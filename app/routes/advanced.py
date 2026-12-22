@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/templates")
-def presets():
+def presets(db: DB):
     return templates
 
 

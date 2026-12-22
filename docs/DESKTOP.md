@@ -1,4 +1,6 @@
-# Safinah Desktop 0.2.0
+# Archivo histórico de Safinah Desktop 0.2.0
+
+> Solo describe la revisión histórica de Git. Estos comandos, dependencias y recursos gráficos no corresponden al árbol cloud. No ejecutar sobre v0.3.0.
 
 ## Uso diario
 

@@ -25,3 +25,10 @@ dist/
 *.spec
 *.pkg
 *.manifest
+
+private/
+*.dump
+*.pem
+*.key
+*.pfx
+!scripts/runtime.sql

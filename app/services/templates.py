@@ -87,6 +87,10 @@ def definitions(schema):
 
 def check_specs(db, data, previous=None):
     category = get(db, Category, data.category_id)
+    validate_specs(category, data, previous)
+
+
+def validate_specs(category, data, previous=None):
     schema = category.attribute_schema
     if schema is None:
         schema = templates.get(category.slug)
@@ -95,7 +99,7 @@ def check_specs(db, data, previous=None):
             previous is not None
             and key in previous
             and key in data.specifications
-            and type(previous[key]) == type(data.specifications[key])
+            and type(previous[key]) is type(data.specifications[key])
             and previous[key] == data.specifications[key]
         ):
             continue
@@ -113,6 +117,6 @@ def check_specs(db, data, previous=None):
             "list": (list,),
         }[a.type] or (
             a.values
-            and any(str(x) not in a.values for x in (v if type(v) == list else [v]))
+            and any(str(x) not in a.values for x in (v if type(v) is list else [v]))
         ):
             raise HTTPException(422, "Valor inválido para " + a.label)

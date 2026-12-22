@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
-from test_inventory import c as c  # noqa: PLC0414 - pytest fixture
 from test_inventory import create, payload, photo
 
 from app.models import Attachment
@@ -126,7 +125,7 @@ def test_relations(c):
     assert len(c.get(a + "/relations").json()) == 2
     assert c.delete(url).status_code == 204
     assert Decimal(c.get(a).json()["free_quantity"]) == 3
-    assert c.delete(b).is_success
+    assert c.delete(b).status_code == 405
     assert c.get(a).is_success
 
 
@@ -170,24 +169,28 @@ def test_templates_and_search(c):
 
 
 def test_photos(c):
+    from conftest import scoped
+
+    state = c.app.state
+    state.settings.max_photos = 3
     path = create(c)
     for _ in range(3):
-        photo(c, path)
-    settings = c.app.state.settings
-    with Session(c.app.state.engine) as db:
-        assert not inspect_photos(db, settings)
+        assert photo(c, path).status_code == 201
+    assert photo(c, path).status_code == 409
+    with Session(state.engine) as db:
+        scoped(c, db)
+        assert not inspect_photos(db, state)
         a, b, d = db.query(Attachment).all()
-        (settings.uploads / a.relative_path).unlink()
-        (settings.uploads / b.relative_path).write_bytes(b"bad")
+        del state.provider.objects[a.relative_path]
+        state.provider.objects[b.relative_path] = b"bad"
         d.relative_path = "../invalid"
-        db.commit()
-        assert {kind for kind, key in inspect_photos(db, settings)} == {
+        db.flush()
+        assert {kind for kind, key in inspect_photos(db, state)} == {
             "Referencia inválida",
             "Ausente",
             "Corrupta",
-            "Sin referencia",
         }
-        assert len(list(settings.uploads.iterdir())) == 2
+        assert len(state.provider.objects) == 2
 
 
 def test_origin(c):
@@ -204,18 +207,18 @@ def test_restore_files_on_failure(c, monkeypatch):
     path = create(c)
     photo(c, path)
     photo(c, path)
-    folder = c.app.state.settings.uploads
-    before = {p.name: p.read_bytes() for p in folder.iterdir()}
-    from pathlib import Path
 
-    replace = Path.replace
+    provider = c.app.state.provider
+    before = provider.objects.copy()
+    old = provider.storage
 
-    def fail_second(self, target):
-        if self.parent == folder and len(list(folder.glob("*.png"))) == 1:
-            raise OSError("Simulated error")
-        return replace(self, target)
+    def fail(method, *args, **kwargs):
+        if method == "DELETE":
+            raise OSError
+        return old(method, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "replace", fail_second)
-    assert c.delete(path).status_code == 500
-    assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
-    assert len(c.get(path + "/attachments").json()) == 2
+    monkeypatch.setattr(provider, "storage", fail)
+    key = c.get(path + "/attachments").json()[0]["id"]
+    assert c.delete("/api/attachments/" + key).status_code == 500
+    assert provider.objects == before
+    assert len(c.get(path + "/attachments").json()) == 1

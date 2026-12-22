@@ -1,19 +1,4 @@
-"""Exercise the desktop-sized web UI on an isolated inventory."""
-
-import os
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from alembic.config import Config
-from playwright.sync_api import sync_playwright
-from sqlalchemy.orm import Session
-
-from alembic import command
-from app.config import Settings
-from app.database import connect
-from app.desktop.server import LocalServer
-from app.models import Location
-from scripts.seed import seed
+"""Recorrido usado por tests/test_browser.py."""
 
 
 def exercise(page, url):
@@ -86,40 +71,3 @@ def exercise(page, url):
     page.select_option("#item [name=category_id]", label="Resistencias especiales")
     page.get_by_text("Resistencia (Ω)").wait_for()
     print("Plantillas OK")
-
-
-def smoke(folder):
-    os.environ.update(
-        SAFINAH_DATABASE=str(folder / "web.db"), SAFINAH_UPLOADS=str(folder / "photos")
-    )
-    settings = Settings()
-    cfg = Config("alembic.ini")
-    cfg.attributes["settings"] = settings
-    command.upgrade(cfg, "head")
-    engine = connect(settings)
-    with Session(engine) as db:
-        db.add(Location(name="Banco"))
-        seed(db)
-    engine.dispose()
-    from app.main import app
-
-    server = LocalServer(app)
-    try:
-        server.start()
-        with sync_playwright() as p:
-            browser = p.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page(viewport={"width": 1280, "height": 800})
-            try:
-                exercise(page, server.url)
-            except Exception:
-                print(page.locator("#error").text_content())
-                raise
-            finally:
-                browser.close()
-    finally:
-        assert server.stop()
-
-
-if __name__ == "__main__":
-    with TemporaryDirectory() as tmp:
-        smoke(Path(tmp))

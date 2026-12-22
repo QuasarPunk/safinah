@@ -2,38 +2,14 @@ from io import BytesIO
 from uuid import UUID
 
 import pytest
-from alembic.config import Config
+from conftest import scoped
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from alembic import command
-from app.config import Settings
 from app.main import create_app
 from app.models import Attachment, ItemRelation, SoftwareInstallation
-from scripts.seed import seed
-
-
-@pytest.fixture
-def c(tmp_path):
-    settings = Settings(
-        _env_file=None,
-        database=tmp_path / "test.db",
-        uploads=tmp_path / "photos",
-        max_bytes=4096,
-        max_side=32,
-    )
-    config = Config("alembic.ini")
-    config.attributes["settings"] = settings
-    command.upgrade(config, "head")
-    app = create_app(settings)
-    with Session(app.state.engine) as db:
-        seed(db)
-        seed(db)
-    with TestClient(app) as client:
-        yield client
-    app.state.engine.dispose()
 
 
 def payload(c):
@@ -56,11 +32,9 @@ def test_start(c):
     assert c.get("/api/items").json() == []
     for url in [
         "/",
-        "/docs",
         "/inventario",
         "/categorias",
         "/ubicaciones",
-        "/openapi.json",
     ]:
         assert c.get(url).status_code == 200
 
@@ -71,11 +45,12 @@ def test_update(c):
     assert c.patch(path, json={"name": "Nuevo"}).status_code == 200
     app = create_app(c.app.state.settings)
     with TestClient(app) as other:
+        other.cookies.update(c.cookies)
         row = other.get(path).json()
         assert row["name"] == "Nuevo" and row["specifications"] == {"a": [2, None]}
     app.state.engine.dispose()
-    assert c.delete(path).status_code == 204
-    assert c.get(path).status_code == 404
+    assert c.delete(path).status_code == 405
+    assert c.get(path).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -142,9 +117,9 @@ def test_photo(c, fmt):
     result = photo(c, path, fmt)
     assert result.status_code == 201, result.text
     url = "/api/attachments/" + result.json()["id"]
-    assert c.get(url + "/content").headers["content-type"] == "image/" + fmt.lower()
+    assert c.get(url + "/content").headers["content-type"] == "image/webp"
     assert c.delete(url).status_code == 204
-    assert not list(c.app.state.settings.uploads.iterdir())
+    assert not c.app.state.provider.objects
 
 
 def test_reject(c):
@@ -162,6 +137,7 @@ def test_dependencies(c):
     photo(c, a)
     key = UUID(a.split("/")[-1])
     with Session(c.app.state.engine) as db:
+        scoped(c, db)
         db.add_all(
             [
                 ItemRelation(
@@ -173,18 +149,21 @@ def test_dependencies(c):
             ]
         )
         db.commit()
-        assert c.delete(a).status_code == 204
+        assert c.delete(a).status_code == 405
+        scoped(c, db)
         for model in (ItemRelation, SoftwareInstallation, Attachment):
-            assert db.scalar(select(model)) is None
+            assert db.scalar(select(model)) is not None
     assert c.get(b).status_code == 200
-    assert not list(c.app.state.settings.uploads.iterdir())
+    assert c.app.state.provider.objects
 
 
 def test_missing(c):
     path = create(c)
     photo(c, path)
-    next(c.app.state.settings.uploads.iterdir()).unlink()
-    assert c.delete(path).status_code == 500
+    c.app.state.provider.objects.clear()
+    key = c.get(path + "/attachments").json()[0]["id"]
+    assert c.get("/api/attachments/" + key + "/content").status_code == 502
+    assert c.delete(path).status_code == 405
     assert c.get(path).status_code == 200
 
 
@@ -207,12 +186,14 @@ def test_inverse(c):
 
     a, b = [UUID(create(c).split("/")[-1]) for _ in range(2)]
     with Session(c.app.state.engine) as db:
+        scoped(c, db)
         db.add(
             ItemRelation(
                 source_item_id=a, target_item_id=b, relation_type="connected_to"
             )
         )
         db.commit()
+        scoped(c, db)
         db.add(
             ItemRelation(
                 source_item_id=b, target_item_id=a, relation_type="connected_to"

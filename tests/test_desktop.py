@@ -1,5 +1,3 @@
-import sys
-
 import pytest
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
@@ -11,7 +9,9 @@ from app.config import ROOT, Settings
 from app.database import connect
 from app.models import Category, Item
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows")
+pytestmark = pytest.mark.skip(
+    reason="Histórico v0.2.0, requiere entorno SQLite y escritorio de esa revisión"
+)
 
 
 @pytest.fixture
